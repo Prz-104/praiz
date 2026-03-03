@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>NGX Stock Prices - Free Delayed (afx.kwayisi.org)</title>
+  <style>
+    body { font-family: 'Segoe UI', sans-serif; background: #f0f4f8; margin: 0; padding: 20px; color: #333; }
+    h1 { text-align: center; color: #2c5282; }
+    .subtitle { text-align: center; color: #4a5568; margin-bottom: 20px; }
+    .container { max-width: 1100px; margin: 0 auto; }
+    .controls { text-align: center; margin: 20px 0; }
+    button { padding: 12px 30px; font-size: 1.1em; background: #3182ce; color: white; border: none; border-radius: 8px; cursor: pointer; }
+    button:hover { background: #2b6cb0; }
+    .stock-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; }
+    .stock-card { background: white; border-radius: 12px; box-shadow: 0 6px 15px rgba(0,0,0,0.1); padding: 20px; text-align: center; }
+    .symbol { font-size: 1.5em; font-weight: bold; color: #2d3748; }
+    .price { font-size: 2.2em; font-weight: bold; color: #38a169; margin: 10px 0; }
+    .change { font-size: 1.3em; font-weight: 600; }
+    .positive { color: #38a169; }
+    .negative { color: #e53e3e; }
+    .neutral { color: #718096; }
+    .updated { text-align: center; margin-top: 40px; color: #718096; }
+    .loading, .error { text-align: center; padding: 30px; font-size: 1.2em; font-style: italic; }
+    .error { color: #c53030; }
+    .disclaimer { text-align: center; font-size: 0.9em; color: #718096; margin-top: 20px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>NGX Stock Prices (Delayed)</h1>
+    <p class="subtitle">Free from afx.kwayisi.org via public proxy</p>
+    
+    <div class="controls">
+      <button onclick="fetchPrices()">Load / Refresh</button>
+    </div>
+    
+    <div id="loading" class="loading">Fetching data... (5-15s possible)</div>
+    <div id="error" class="error" style="display:none;"></div>
+    
+    <div class="stock-grid" id="stocks"></div>
+    
+    <div class="updated" id="updated"></div>
+    
+    <p class="disclaimer">Delayed/public data (not real-time). Host on GitHub Pages for best results. Verify with official NGX.</p>
+  </div>
+
+  <script>
+    const stocksContainer = document.getElementById('stocks');
+    const loadingEl = document.getElementById('loading');
+    const errorEl = document.getElementById('error');
+    const updatedEl = document.getElementById('updated');
+
+    async function fetchPrices() {
+      stocksContainer.innerHTML = '';
+      loadingEl.style.display = 'block';
+      errorEl.style.display = 'none';
+
+      try {
+        // Reliable public proxy (no key)
+        const proxy = 'https://allorigins.win/raw?url=';
+        const target = 'https://afx.kwayisi.org/ngx/';
+        const url = proxy + encodeURIComponent(target);
+
+        const response = await fetch(url);
+        if (!response.ok) throw new Error(`Proxy error: ${response.status}. Try hosting online or different proxy.`);
+
+        const html = await response.text();
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(html, 'text/html');
+
+        const table = doc.querySelector('table');
+        if (!table) throw new Error('No table found - proxy/site issue.');
+
+        const rows = table.querySelectorAll('tr');
+        let count = 0;
+
+        for (let row of rows) {
+          const cells = row.querySelectorAll('td');
+          if (cells.length < 5) continue;
+
+          const symbol = cells[0].textContent.trim();
+          const priceStr = cells[3].textContent.trim().replace(/,/g, '');
+          const changeStr = cells[4].textContent.trim();
+
+          if (!symbol || !priceStr || isNaN(parseFloat(priceStr))) continue;
+
+          const price = parseFloat(priceStr);
+          const change = parseFloat(changeStr.replace(/[^0-9.-]/g, '')) || 0;
+
+          const card = document.createElement('div');
+          card.className = 'stock-card';
+          const chClass = change > 0 ? 'positive' : change < 0 ? 'negative' : 'neutral';
+          const sign = change > 0 ? '+' : '';
+
+          card.innerHTML = `
+            <div class="symbol">${symbol}</div>
+            <div class="price">₦${price.toLocaleString('en-NG', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</div>
+            <div class="change ${chClass}">${sign}${change.toFixed(2)}%</div>
+          `;
+
+          stocksContainer.appendChild(card);
+          count++;
+          if (count >= 30) break; // Limit for speed; remove for all
+        }
+
+        if (count === 0) throw new Error('No stocks parsed.');
+
+        updatedEl.textContent = `Updated: ${new Date().toLocaleString('en-NG', {timeZone: 'Africa/Lagos'})} (delayed)`;
+      } catch (err) {
+        console.error(err);
+        errorEl.textContent = `Error: ${err.message}. Host on GitHub Pages/Netlify (fixes most fetch blocks). Or try proxy: 'https://corsproxy.io/?url=' (edit code).`;
+        errorEl.style.display = 'block';
+      } finally {
+        loadingEl.style.display = 'none';
+      }
+    }
+  </script>
+</body>
+</html>
